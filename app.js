@@ -3,7 +3,7 @@
    مفقودات — انشر شنو تحتاج، أو اطلب صاحب مهنة
    بدون تسجيل دخول: كل شخص يكتب اسمه ورقمه مرة وحدة بجهازه.
    البيانات:
-   - إذا firebase-config.js فيه إعدادات: قاعدة بيانات مشتركة للكل (Firebase، دخول مجهول تلقائي)
+   - إذا config.js فيه إعدادات Supabase: قاعدة بيانات مشتركة للكل
    - غير ذلك: نسخة تجربة، البيانات تنحفظ على نفس الجهاز
    ========================================================= */
 {
@@ -82,55 +82,83 @@ function compressImage(file, max = 900, quality = 0.7) {
     img.src = url;
   });
 }
-function loadScript(src) {
-  return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
-}
 
 /* =========================================================
-   طبقة البيانات: Firebase (مشتركة للكل، دخول مجهول تلقائي)
+   طبقة البيانات: Supabase (مشتركة للكل، بدون تسجيل)
+   كل جهاز عنده رقم ومفتاح سري ينحفظ تلقائياً، والسيرفر يتأكد منه
+   قبل أي تعديل. التحديث يصير تلقائياً كل كم ثانية.
    ========================================================= */
-function FirebaseBackend(cfg) {
-  firebase.initializeApp(cfg);
-  const auth = firebase.auth();
-  const db = firebase.firestore();
-  const ts = () => firebase.firestore.FieldValue.serverTimestamp();
-  const toMs = v => (v && v.toMillis) ? v.toMillis() : (typeof v === 'number' ? v : Date.now());
-  const mapDoc = d => { const x = d.data({ serverTimestamps: 'estimate' }); return { ...x, id: d.id, createdAt: toMs(x.createdAt), updatedAt: toMs(x.updatedAt) }; };
-  const logErr = e => { console.error(e); toast('تعذر الاتصال بقاعدة البيانات'); };
+function SupabaseBackend(cfg) {
+  const base = cfg.supabaseUrl.replace(/\/$/, '') + '/rest/v1/';
+  const headers = { apikey: cfg.supabaseKey, 'Content-Type': 'application/json' };
+  let uid = '', secret = '';
+  const pollers = new Set();
+  async function rest(path, opt = {}) {
+    const r = await fetch(base + path, { ...opt, headers: { ...headers, ...(opt.headers || {}) } });
+    if (!r.ok) {
+      const t = await r.text();
+      let msg = t; try { msg = JSON.parse(t).message || t; } catch {}
+      if (/too many posts/.test(msg)) msg = 'نشرت هواية بهالساعة، جرّب بعدين';
+      else if (/too fast/.test(msg)) msg = 'لحظة، دز رسائل أبطأ شوية';
+      else if (/not allowed/.test(msg)) msg = 'ما مسموح';
+      throw new Error(msg.slice(0, 160));
+    }
+    const t = await r.text(); return t ? JSON.parse(t) : null;
+  }
+  const rpc = (fn, args = {}) => rest('rpc/' + fn, { method: 'POST', body: JSON.stringify({ p_uid: uid, p_secret: secret, ...args }) });
+  const ms = v => v ? new Date(v).getTime() : Date.now();
+  const mapPost = r => ({ id: r.id, kind: r.kind, title: r.title, category: r.category, desc: r.descr, condition: r.condition, city: r.city, area: r.area,
+    budget: r.budget, phone: r.phone, image: r.image, urgent: r.urgent, status: r.status, ownerId: r.owner_id, ownerName: r.owner_name, createdAt: ms(r.created_at) });
+  const mapPro = r => ({ id: r.owner_id, ownerId: r.owner_id, name: r.name, profession: r.profession, years: r.years, city: r.city, area: r.area,
+    phone: r.phone, desc: r.descr, available: r.available, createdAt: ms(r.created_at) });
+  const mapChat = r => ({ id: r.id, members: r.members, names: r.names || {}, phones: r.phones || {}, topic: r.topic, lastText: r.last_text,
+    lastFrom: r.last_from, read: r.read || {}, updatedAt: ms(r.updated_at) });
+  const mapMsg = r => ({ id: r.id, from: r.from_uid, text: r.text, createdAt: ms(r.created_at) });
+
+  // يجيب البيانات كل فترة، ويبلّغ بس إذا تغيّرت
+  function poll(fetcher, every, cb, onErr) {
+    let last = '', stopped = false, timer = null, busy = false, fails = 0;
+    const run = async () => {
+      if (stopped || busy) return; busy = true;
+      try {
+        const data = await fetcher(); const key = JSON.stringify(data);
+        fails = 0; if (key !== last) { last = key; cb(data); }
+      } catch (e) { console.warn(e); if (++fails === 2 && onErr) onErr(e); }
+      busy = false;
+      if (!stopped) { clearTimeout(timer); timer = setTimeout(run, document.hidden ? every * 4 : every); }
+    };
+    const p = { run: () => { clearTimeout(timer); run(); } };
+    pollers.add(p); run();
+    return () => { stopped = true; clearTimeout(timer); pollers.delete(p); };
+  }
+  const kick = () => pollers.forEach(p => p.run());
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) kick(); });
+  const after = async pr => { const r = await pr; kick(); return r; };
+  const netErr = () => toast('تعذر الاتصال، تأكد من الإنترنت');
+
   return {
     demo: false,
     async init() {
-      await new Promise(r => { const off = auth.onAuthStateChanged(() => { off(); r(); }); });
-      if (!auth.currentUser) await auth.signInAnonymously();
-      return auth.currentUser.uid;
+      uid = store.get('mafqudat_uid', ''); secret = store.get('mafqudat_secret', '');
+      const rnd = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => b.toString(36).padStart(2, '0')).join('').slice(0, n * 2);
+      if (!/^[A-Za-z0-9_-]{8,64}$/.test(uid) || !secret || secret.length < 24) {
+        uid = 'u_' + rnd(10); secret = rnd(20); store.set('mafqudat_uid', uid); store.set('mafqudat_secret', secret);
+      }
+      return uid;
     },
-    watchPosts: cb => db.collection('posts').orderBy('createdAt', 'desc').limit(300).onSnapshot(s => cb(s.docs.map(mapDoc)), logErr),
-    addPost: p => db.collection('posts').add({ ...p, createdAt: ts() }),
-    updatePost: (id, patch) => db.collection('posts').doc(id).update(patch),
-    deletePost: id => db.collection('posts').doc(id).delete(),
-    watchPros: cb => db.collection('pros').onSnapshot(s => cb(s.docs.map(mapDoc)), logErr),
-    savePro: (uid, p) => db.collection('pros').doc(uid).set({ ...p, ownerId: uid, createdAt: ts() }),
-    updatePro: (uid, patch) => db.collection('pros').doc(uid).update(patch),
-    deletePro: uid => db.collection('pros').doc(uid).delete(),
-    watchChats: (uid, cb) => db.collection('chats').where('members', 'array-contains', uid)
-      .onSnapshot(s => cb(s.docs.map(mapDoc).sort((a, b) => b.updatedAt - a.updatedAt)), logErr),
-    async openChat(me, other, topic) {
-      const members = [me.uid, other.uid].sort(); const id = members.join('_');
-      const data = { members, names: { [me.uid]: me.name, [other.uid]: other.name }, updatedAt: ts() };
-      if (me.phone) data.phones = { [me.uid]: me.phone };
-      if (topic) data.topic = topic;
-      await db.collection('chats').doc(id).set(data, { merge: true });
-      return id;
-    },
-    watchMessages: (id, cb, onErr) => db.collection('chats').doc(id).collection('messages')
-      .orderBy('createdAt').limitToLast(300).onSnapshot(s => cb(s.docs.map(mapDoc)), onErr || logErr),
-    async sendMessage(id, me, text) {
-      const chat = db.collection('chats').doc(id); const b = db.batch();
-      b.set(chat.collection('messages').doc(), { from: me.uid, text, createdAt: ts() });
-      b.update(chat, { lastText: text.slice(0, 200), lastFrom: me.uid, updatedAt: ts() });
-      await b.commit();
-    },
-    markRead: (id, uid) => db.collection('chats').doc(id).update({ ['read.' + uid]: Date.now() })
+    watchPosts: cb => poll(async () => (await rest('posts?select=*&order=created_at.desc&limit=300')).map(mapPost), 12000, cb, netErr),
+    addPost: p => after(rpc('add_post', { p })),
+    updatePost: (id, patch) => after(rpc('update_post', { p_id: id, p: patch })),
+    deletePost: id => after(rpc('delete_post', { p_id: id })),
+    watchPros: cb => poll(async () => (await rest('pros?select=*&order=created_at.desc&limit=500')).map(mapPro), 25000, cb),
+    savePro: (_u, p) => after(rpc('save_pro', { p })),
+    updatePro: (_u, patch) => after(rpc('set_pro_available', { p_available: !!patch.available })),
+    deletePro: () => after(rpc('delete_pro')),
+    watchChats: (_u, cb) => poll(async () => (await rpc('my_chats')).map(mapChat), 5000, cb),
+    openChat: (me, other, topic) => after(rpc('open_chat', { p_other: other.uid, p_name: me.name, p_other_name: other.name || 'مستخدم', p_phone: me.phone || '', p_topic: topic || '' })),
+    watchMessages: (id, cb) => poll(async () => (await rpc('chat_messages', { p_chat: id })).map(mapMsg), 2500, cb),
+    sendMessage: (id, _me, text) => after(rpc('send_message', { p_chat: id, p_text: text })),
+    markRead: id => rpc('mark_read', { p_chat: id })
   };
 }
 
@@ -212,17 +240,8 @@ function seedData() {
 }
 
 async function pickBackend() {
-  const cfg = window.FIREBASE_CONFIG || {};
-  if (cfg.apiKey && cfg.projectId) {
-    try {
-      const base = 'https://www.gstatic.com/firebasejs/10.12.2/';
-      await loadScript(base + 'firebase-app-compat.js');
-      await Promise.all([loadScript(base + 'firebase-auth-compat.js'), loadScript(base + 'firebase-firestore-compat.js')]);
-      const be = FirebaseBackend(cfg);
-      return { be, uid: await be.init() };
-    } catch (e) { console.error(e); state.offlineFallback = true; }
-  }
-  const be = LocalBackend();
+  const cfg = window.MAFQUDAT_CONFIG || {};
+  const be = (cfg.supabaseUrl && cfg.supabaseKey) ? SupabaseBackend(cfg) : LocalBackend();
   return { be, uid: await be.init() };
 }
 
@@ -764,7 +783,7 @@ updateInstallBtn();
   const { be, uid } = await pickBackend();
   Backend = be; state.uid = uid;
   const n = $('#notice');
-  if (be.demo) { n.hidden = false; n.textContent = state.offlineFallback ? 'تعذر الاتصال بالسيرفر، شغّالين بنسخة التجربة على هذا الجهاز.' : 'نسخة تجربة: المنشورات تنحفظ على هذا الجهاز بس.'; }
+  if (be.demo) { n.hidden = false; n.textContent = 'نسخة تجربة: المنشورات تنحفظ على هذا الجهاز بس.'; }
   renderHeader(); renderView();
   Backend.watchPosts(p => { state.posts = p; refresh(); });
   Backend.watchPros(p => { state.pros = p; refresh(); });
