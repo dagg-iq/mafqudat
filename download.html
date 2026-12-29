@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<title>تنزيل تطبيق مفقودات</title>
+<meta name="description" content="نزّل تطبيق مفقودات: انشر شنو تحتاج، أو اطلب صاحب مهنة، واللي عنده يتواصل وياك.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;font-family:'Tajawal',system-ui,sans-serif;color:#fff;background:linear-gradient(160deg,#0b4f49 0%,#0f766e 45%,#14b8a6 100%);display:flex;flex-direction:column;align-items:center;padding:calc(36px + env(safe-area-inset-top)) 20px calc(28px + env(safe-area-inset-bottom));text-align:center}
+  .icon{width:112px;height:112px;border-radius:28px;box-shadow:0 14px 40px rgba(0,0,0,.3)}
+  h1{font-size:40px;line-height:1.1;margin:18px 0 6px}
+  .tag{font-size:17px;opacity:.92;margin:0 0 26px;max-width:30ch;line-height:1.6}
+  .dl{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;max-width:340px;min-height:60px;border-radius:18px;background:#f59e0b;color:#1f1300;font-weight:800;font-size:21px;text-decoration:none;box-shadow:0 10px 26px rgba(0,0,0,.25)}
+  .dl:active{transform:scale(.98)}
+  .dl svg{width:26px;height:26px}
+  .meta{font-size:14px;opacity:.85;margin:10px 0 0}
+  .alt{display:inline-block;margin-top:16px;color:#fff;font-weight:700;font-size:16px}
+  .card{background:rgba(255,255,255,.12);border-radius:18px;padding:16px 18px;margin-top:28px;max-width:400px;width:100%;text-align:start}
+  .card h2{font-size:17px;margin:0 0 8px}
+  .card ol{margin:0;padding-inline-start:20px;line-height:1.9;font-size:15px}
+  .feats{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:22px;max-width:420px}
+  .feats span{background:rgba(255,255,255,.15);border-radius:999px;padding:5px 13px;font-size:14px}
+  .ios{display:none}
+  .is-ios .android{display:none}.is-ios .ios{display:block}
+</style>
+</head>
+<body>
+  <img class="icon" src="icon-512.png" alt="أيقونة مفقودات">
+  <h1>مفقودات</h1>
+  <p class="tag">تحتاج قطعة أو صاحب مهنة؟ انشر طلبك، واللي عنده يتصل بيك أو يراسلك.</p>
+
+  <div class="android">
+    <a class="dl" href="mafqudat.apk" download="mafqudat.apk">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
+      تنزيل التطبيق
+    </a>
+    <p class="meta">أندرويد · مجاني · بدون تسجيل</p>
+  </div>
+  <div class="ios">
+    <a class="dl" href="./">فتح التطبيق</a>
+    <p class="meta">آيفون: افتحه بـ Safari، اضغط زر المشاركة، واختار «إضافة إلى الشاشة الرئيسية».</p>
+  </div>
+  <a class="alt" href="./">أو استخدمه من المتصفح مباشرة</a>
+
+  <div class="card android">
+    <h2>بعد التنزيل</h2>
+    <ol>
+      <li>افتح الملف <b>mafqudat.apk</b> من الإشعارات أو التنزيلات.</li>
+      <li>إذا طلب «السماح بالتثبيت من هذا المصدر»، اضغط الإعدادات وفعّله.</li>
+      <li>اضغط «تثبيت»، وتلگى أيقونة مفقودات بالشاشة الرئيسية.</li>
+    </ol>
+  </div>
+
+  <div class="feats"><span>قطع وأغراض مطلوبة</span><span>كهربائي، سباك، نجار...</span><span>اتصال وواتساب</span><span>رسائل خاصة</span></div>
+<script>
+  if (/iphone|ipad|ipod/i.test(navigator.userAgent)) document.body.classList.add('is-ios');
+  // إذا ملف APK بعده ما موجود، الزر يفتح التطبيق من المتصفح بدل صفحة خطأ
+  fetch('mafqudat.apk', { method: 'HEAD', cache: 'no-store' }).then(r => {
+    if (r.ok) return;
+    const a = document.querySelector('.android .dl');
+    a.href = './'; a.removeAttribute('download');
+    a.lastChild.textContent = ' فتح التطبيق';
+    document.querySelector('.android .meta').textContent = 'ملف التنزيل يجهز قريباً. هسه تگدر تستخدمه وتثبته من المتصفح.';
+    document.querySelector('.card.android').style.display = 'none';
+  }).catch(() => {});
+</script>
+</body>
+</html>
