@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<title>مفقودات</title>
+<meta name="claude:search" content="تطبيق عربي للموبايل اسمه مفقودات: تنشر قطعة أو غرض تحتاجه أو تطلب صاحب مهنة مثل كهربائي أو سباك، واللي عنده يتصل بيك أو يراسلك. فيه دليل أصحاب المهن، بحث حسب المحافظة، ومحادثات داخلية. سوق طلبات وخدمات محلية بلون أخضر مزرق.">
+<meta name="description" content="مفقودات: انشر شنو تحتاج من قطع وأغراض، أو اطلب صاحب مهنة، واللي عنده يتواصل وياك.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><img src="icon.svg" alt=""><span>مفقودات</span></div>
+  <div class="row"><button id="installBtn" class="btn small primary" data-act="install" hidden>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>ثبّت التطبيق</button>
+  <div id="authArea"></div></div>
+</header>
+<div id="notice" class="notice" hidden></div>
+
+<main id="view"><p class="center muted pad">جاري التحميل...</p></main>
+
+<nav class="bottomnav">
+  <button data-view="home" class="active">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>الرئيسية
+  </button>
+  <button data-view="pros">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg>المهن
+  </button>
+  <button class="fab" data-act="fab" aria-label="نشر">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+  </button>
+  <button data-view="messages">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>الرسائل
+    <span class="badge" id="unreadBadge" hidden></span>
+  </button>
+  <button data-view="profile">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>حسابي
+  </button>
+</nav>
+
+<div id="sheet" class="sheet-backdrop" hidden><div class="sheet" id="sheetBody" role="dialog" aria-modal="true"></div></div>
+<section id="chat" class="chat" hidden></section>
+<div id="toast" class="toast" role="status"></div>
+
+<script src="firebase-config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
