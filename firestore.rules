@@ -1,0 +1,50 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isStr(v, max) { return v is string && v.size() <= max; }
+
+    // طلبات القطع والخدمات: الكل يقرأ، والمسجّل بس ينشر، وصاحب المنشور بس يعدّل أو يحذف
+    match /posts/{id} {
+      allow read: if true;
+      allow create: if signedIn()
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.kind in ['part', 'service']
+        && isStr(request.resource.data.title, 100)
+        && isStr(request.resource.data.desc, 700)
+        && isStr(request.resource.data.phone, 20)
+        && isStr(request.resource.data.image, 900000);
+      allow update: if signedIn() && resource.data.ownerId == request.auth.uid
+        && request.resource.data.ownerId == resource.data.ownerId;
+      allow delete: if signedIn() && resource.data.ownerId == request.auth.uid;
+    }
+
+    // أصحاب المهن: ملف واحد لكل حساب، رقمه = رقم الحساب
+    match /pros/{uid} {
+      allow read: if true;
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.ownerId == uid
+        && isStr(request.resource.data.name, 60)
+        && isStr(request.resource.data.phone, 20);
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
+
+    // المحادثات: بس الطرفين يشوفونها
+    match /chats/{chatId} {
+      allow read: if signedIn() && request.auth.uid in resource.data.members;
+      allow create: if signedIn() && request.auth.uid in request.resource.data.members
+        && request.resource.data.members.size() == 2;
+      allow update: if signedIn() && request.auth.uid in resource.data.members
+        && request.resource.data.members == resource.data.members;
+
+      match /messages/{msgId} {
+        function chatMembers() { return get(/databases/$(database)/documents/chats/$(chatId)).data.members; }
+        allow read: if signedIn() && request.auth.uid in chatMembers();
+        allow create: if signedIn() && request.auth.uid in chatMembers()
+          && request.resource.data.from == request.auth.uid
+          && isStr(request.resource.data.text, 1000);
+      }
+    }
+  }
+}
