@@ -1,6 +1,6 @@
 // Service worker: يخلي التطبيق ينثبت من كروم ويفتح حتى بدون إنترنت
-const CACHE = 'mafqudat-v3';
-const FILES = ['./', './index.html', './styles.css', './app.js', './firebase-config.js', './icon.svg', './icon-192.png', './icon-512.png', './manifest.webmanifest'];
+const CACHE = 'mafqudat-v4';
+const FILES = ['./', './index.html', './styles.css', './app.js', './config.js', './icon.svg', './icon-192.png', './icon-512.png', './manifest.webmanifest'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
